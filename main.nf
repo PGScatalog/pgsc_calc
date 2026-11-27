@@ -44,6 +44,17 @@ workflow PGSCATALOG_PGSC_CALC {
     validateParameters()
     log.info paramsSummaryLog(workflow)
 
+    if (workflow.profile.tokenize(',').any { it in ['conda', 'mamba'] }) {
+        if (!params.conda_env || !params.conda_env.toString().startsWith('/'))
+            error 'The Conda profile requires --conda_env with the absolute path to a prepared runtime. Run scripts/setup-conda.sh first.'
+        def prefix = file(params.conda_env, checkIfExists: true)
+        def required = ['conda-meta/history', 'bin/python', 'bin/pgsc_calc', 'bin/pgscatalog-format', 'bin/bgenix', 'bin/7z', 'bin/quarto', 'bin/Rscript', 'pgsc_calc-python-commit.txt']
+        if (!prefix.isDirectory() || required.any { !prefix.resolve(it).exists() })
+            error 'The Conda runtime is incomplete. Prepare a new environment with scripts/setup-conda.sh and pass its path with --conda_env.'
+        if (prefix.resolve('pgsc_calc-python-commit.txt').text.trim() != '61ba47b0d115fbbb4707ea81983713d6f077a683')
+            error 'The Conda runtime uses a different Python source revision. Prepare a new environment with scripts/setup-conda.sh for this workflow.'
+    }
+
     // warn about the test profile
     if (workflow.profile.contains("test")) {
         log.info("The test profile is used to install the workflow and verify the software is working correctly on your system.")

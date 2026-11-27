@@ -2,7 +2,6 @@ process PGSC_CALC_FORMAT {
     label 'process_low'
     tag "${raw_scores}"
 
-    conda "${moduleDir}/environment.yml"
     container 'pgscatalog/pgsc_calc:v3-alpha.2'
 
     input:

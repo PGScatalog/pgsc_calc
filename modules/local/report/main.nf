@@ -1,7 +1,6 @@
 process PGSC_CALC_REPORT {
     label 'process_single'
 
-    conda "${moduleDir}/environment.yml"
     container 'pgscatalog/pgsc_calc:v3-alpha.2'
 
     input:

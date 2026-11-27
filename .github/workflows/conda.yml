@@ -1,0 +1,40 @@
+name: Validate single-VM Conda runtime
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  conda:
+    runs-on: ubuntu-latest
+    container: condaforge/miniforge3:25.3.1-0
+    env:
+      CONDA_CHANNEL_PRIORITY: strict
+      CONDA_CHANNELS: conda-forge,bioconda
+      NXF_HOME: /tmp/pgsc-calc-nextflow
+      V3_RUN_DIR: ${{ github.workspace }}/work/conda-validation
+    steps:
+      - name: Check out workflow
+        uses: actions/checkout@v4
+      - name: Prepare shared runtime
+        run: bash scripts/setup-conda.sh /opt/pgsc_calc-alpha2
+      - name: Run helper tests
+        run: python -m unittest discover -s tests/v3 -v
+      - name: Score and render report with Conda
+        run: bash tests/v3/run-conda.sh /opt/pgsc_calc-alpha2
+      - name: Resume completed workflow
+        run: bash tests/v3/run-conda.sh /opt/pgsc_calc-alpha2 -resume
+      - name: Save validation evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: conda-validation
+          include-hidden-files: true
+          path: |
+            work/conda-validation/.nextflow.log*
+            work/conda-validation/results/pipeline_info/
+            /opt/pgsc_calc-alpha2/pgsc_calc-python-commit.txt
+            /opt/pgsc_calc-alpha2/pgsc_calc-python-requirements.txt
+            /opt/pgsc_calc-alpha2/pgsc_calc-conda-explicit.txt

@@ -1,0 +1,29 @@
+name: pgsc_calc-alpha2
+channels:
+  - conda-forge
+  - bioconda
+  - nodefaults
+dependencies:
+  - python=3.12
+  - nextflow=25.10.0
+  - openjdk=21
+  - uv=0.9.8
+  - git
+  - cmake
+  - cxx-compiler
+  - make
+  - zlib
+  - procps-ng
+  - bgen-cpp
+  - p7zip
+  - quarto=1.11.9
+  - r-jsonlite
+  - r-dplyr
+  - r-tidyr
+  - r-stringr
+  - r-purrr
+  - r-ggplot2
+  - r-dt
+  - r-tibble
+  - r-forcats
+  - r-readr

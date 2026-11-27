@@ -3,7 +3,6 @@ process PGSC_CALC_DOWNLOAD {
     time '30m'
     label 'process_single'
 
-    conda "${moduleDir}/environment.yml"
     container 'pgscatalog/pgsc_calc:v3-alpha.2'
 
     input:

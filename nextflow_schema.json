@@ -87,6 +87,12 @@
           ],
           "description": "The file publishing method",
           "fa_icon": "fas fa-upload"
+        },
+        "conda_env": {
+          "type": "string",
+          "format": "directory-path",
+          "exists": true,
+          "description": "Absolute path to the prepared alpha.2 Conda environment. Required with the conda or mamba profile."
         }
       }
     },

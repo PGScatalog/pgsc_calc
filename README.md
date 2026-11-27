@@ -2,20 +2,45 @@
 
 Use pgsc_calc to calculate polygenic scores from your genotype data and scoring
 files from the [PGS Catalog](https://www.pgscatalog.org/) or your own research.
-The Docker image contains the software you need. It runs on one machine and can
-calculate scores without an internet connection once you have downloaded the
-image and input files.
+Run on one large Linux VM using the [Conda setup](docs/docs/howto/single-vm-conda.md).
+Nextflow manages the calculation steps on that VM. The alternative Docker image
+contains the software and can run without an internet connection once you have
+downloaded the image and input files.
 
 **This version is still in alpha.** Automated tests pass, but validation with
 large datasets and in trusted research environments is still in progress.
 Start with a small dataset before using it for a larger analysis.
 
-To try it, [prepare your files](#1-prepare-your-files), [run the Docker command](#2-calculate-your-scores),
-then [open the report and check the results](#3-check-your-results).
-You do not need to install Nextflow separately: it is included in the image and
-manages the calculation steps for you.
+Choose the Conda setup below or [prepare your files for Docker](#1-prepare-your-files).
+Both routes use the same scoring workflow and produce the same outputs.
+
+## Run on one VM with Conda
+
+Install Miniforge, then prepare a new runtime from this checkout:
+
+```bash
+bash scripts/setup-conda.sh /mnt/data/envs/pgsc_calc-alpha2
+conda activate /mnt/data/envs/pgsc_calc-alpha2
+
+nextflow run main.nf -profile conda \
+  --conda_env /mnt/data/envs/pgsc_calc-alpha2 \
+  -c conf/single-vm.config \
+  --input /mnt/data/input/samplesheet.csv \
+  --scorefile '/mnt/data/input/scores/*.txt.gz' \
+  --target_build GRCh38 --outdir /mnt/data/results
+```
+
+Change the paths and the example CPU/memory budget in `conf/single-vm.config`
+to fit your VM. Setup uses only conda-forge and bioconda, with `nodefaults`, and
+installs the pinned Python source using its dependency lock. Read the
+[single-VM Conda guide](docs/docs/howto/single-vm-conda.md) for setup,
+input requirements and resume instructions. Ancestry adjustment is not available
+in alpha.2.
 
 ## Run with Docker
+
+The image includes Nextflow, so this route does not require a separate Nextflow
+installation.
 
 ### 1. Prepare your files
 
@@ -245,86 +270,17 @@ to prepare the data again.
 Add `--publish_cache false` if you do not want to save a genotype archive at the
 end of a run.
 
-## Run in a trusted research environment
+## Deploy with Conda on one VM
 
-These examples describe possible ways to run pgsc_calc in UK Biobank and
-All of Us. They have not yet been validated on those platforms. Start with a
-small dataset and a few scores, and keep restricted data and results within
-your research workspace.
+Use the [single-VM Conda guide](docs/docs/howto/single-vm-conda.md) for alpha.2.
+Prepare the shared environment, run the supplied validation, then launch Nextflow
+with `-profile conda --conda_env /absolute/path/to/environment`.
 
-Use the same image digest for your validation runs. Request enough CPU, memory
-and local disk for the whole calculation: all steps run on one machine. To set
-resource limits for individual steps, supply a local Nextflow configuration
-file using `-c`.
-
-### UK Biobank Research Analysis Platform
-
-Use [Swiss Army Knife with a Docker image](https://documentation.dnanexus.com/user/running-apps-and-workflows/running-apps-and-applets).
-If your project restricts internet access, prepare a Linux AMD64 image archive
-on a connected machine, then upload it through your project's approved route:
-
-```bash
-docker pull --platform linux/amd64 pgscatalog/pgsc_calc:v3-alpha.2
-docker image save --platform linux/amd64 \
-  -o pgsc_calc-v3-alpha.2.tar pgscatalog/pgsc_calc:v3-alpha.2
-dx upload pgsc_calc-v3-alpha.2.tar
-```
-
-For a first test using BGEN data from chromosome 22, select your project with
-`dx select`. Adjust the project paths below to point to your genotype, index,
-sample and scoring files. The command creates the CSV list using the files
-available on the machine running the job:
-
-```bash
-dx run app-swiss-army-knife \
-  -iimage_file=pgsc_calc-v3-alpha.2.tar \
-  -iin=inputs/chr22.bgen -iin=inputs/chr22.bgen.bgi \
-  -iin=inputs/cohort.sample -iin=inputs/score.txt.gz \
-  -icmd='set -e
-printf "sampleset,chrom,path,file_format,genotyping_method,bgen_sample_file\ncohort,22,%s/chr22.bgen,bgen,array,%s/cohort.sample\n" "$PWD" "$PWD" > samplesheet.csv
-pgsc_calc_workflow --input "$PWD/samplesheet.csv" \
-  --scorefile "$PWD/score.txt.gz" --target_build GRCh37 \
-  --outdir "$PWD/results"' \
-  --destination /pgsc_calc-test/
-```
-
-Check the genome build and choose suitable CPU, memory and disk when prompted.
-Also check which new files Swiss Army Knife will upload when the job finishes.
-
-This example uses only chromosome 22. Choose a scoring file with enough variants
-on that chromosome to meet the minimum overlap setting. For a full analysis,
-include all relevant chromosomes.
-
-For repeated large runs, use an applet (a reusable platform app) that saves your
-results and genotype archives. It also needs to save the working files if you
-want to resume interrupted runs. See [how DNAnexus handles Docker images](https://documentation.dnanexus.com/developer/apps/dependency-management/using-docker-images).
-
-### All of Us Researcher Workbench
-
-Use the workspace's [Cromwell or Nextflow workflow service](https://support.researchallofus.org/hc/en-us/articles/4811899197076-Workflows-in-the-All-of-Us-Researcher-Workbench-Nextflow-and-Cromwell)
-to run pgsc_calc as a single job. Nextflow inside the image manages the calculation
-steps on that job's machine. Do not start another Docker container inside it.
-
-1. Choose the published `pgscatalog/pgsc_calc:v3-alpha.2` image by its digest and
-   request the CPU, memory and disk needed for the whole calculation.
-2. List every genotype, index, BGEN sample, scoring and optional sex-information
-   file as a job input. This lets the platform copy the files to the machine
-   running the job. Create the CSV list using those local paths. The launcher
-   does not accept `gs://` paths.
-3. Run this command from a directory where the job can write files:
-
-   ```bash
-   pgsc_calc_workflow --input "$PWD/samplesheet.csv" \
-     --scorefile "$PWD/score.txt.gz" --target_build GRCh38 \
-     --outdir "$PWD/results"
-   ```
-
-4. List the files in `results/` as job outputs so the platform saves them to your
-   workspace storage. Also save the job's `work/` and `.nextflow/` directories if
-   you want to resume after the machine running the job has been removed.
-
-This repository does not yet include a tested All of Us submission script.
-Follow the platform tutorial to set up the job and file transfers.
+For an All of Us workspace, start with the [Conda deployment entry point](docs/docs/tutorial/allofus.md).
+Use local file paths in the samplesheet and keep the environment, inputs, work
+directory and results on storage available to that VM. The repository does not
+provide a tested All of Us or UK Biobank submission procedure. Do not treat the
+alternative Docker launcher as a platform job-submission command.
 
 ## More help
 

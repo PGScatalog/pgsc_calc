@@ -1,5 +1,7 @@
 # Run the alpha.2 candidate offline
 
+For a single Linux VM without Docker, use the [prepared Conda runtime](single-vm-conda.md).
+
 The alpha.2 launch model runs bundled Nextflow and its tasks inside one image,
 using the local executor. Run the image on one host or inside one allocated HPC
 job. Cross-node scheduler dispatch and standalone Conda installations have not

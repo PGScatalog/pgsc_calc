@@ -114,9 +114,148 @@ conversion and launch commands for the eventual immutable candidate image.
 
 HPC/TRE acceptance and the user's planned 500,000-sample / 80,000,000-variant runs
 remain with the user's team. The tiny fixture and its resource measurements do
-not establish production capacity. Standalone Conda/Mamba installation and
-cross-node scheduler dispatch remain outside the agreed alpha.2 scope.
+not establish production capacity. The standalone Conda implementation is now
+in scope; the completed clean Linux ARM64 check is recorded below. Native AMD64 and
+representative All of Us VM checks remain pending. Cross-node scheduler dispatch remains outside the alpha.2 scope.
 
 The original prototype and its decision record are preserved. The
 production workflow and `tests/v3/` now contain its scoring and regression checks;
 the prototype is not used by the bundled image.
+
+## Initial Conda checks on 27 November 2026
+
+The Conda deployment now prepares one shared runtime and activates it for every
+`PGSC_CALC_*` process. Its environment specification contains only conda-forge,
+bioconda and `nodefaults`. Setup also sets the channel list explicitly and uses
+strict priority. The Python implementation is installed from the pinned source
+commit and its frozen workspace lock, without assuming published alpha.2 Conda
+or PyPI packages.
+
+Checks completed locally:
+
+- A dry solve for Linux AMD64 resolved 228 Conda packages. Every package URL was
+  from `conda.anaconda.org/conda-forge` or `conda.anaconda.org/bioconda`.
+  This was a cross-platform solve using virtual Linux 5.10.0, glibc 2.31 and
+  x86_64 platform values; it did not install or execute the Linux environment.
+- Nextflow 25.10.0 parsed the Conda configuration with the local executor, the
+  shared process selector and all container engines disabled.
+- A small actual Nextflow process ran through Conda activation in a temporary
+  native macOS test environment. It verified that both `CONDA_PREFIX` and Python's
+  `sys.prefix` matched the supplied environment. This check caught and corrected
+  a dynamic-directive error that configuration parsing alone did not expose.
+- Seven helper tests passed, including protection of existing environment paths,
+  rejection of relative prefixes, solver-failure propagation and channel policy.
+  Shell syntax and `git diff --check` passed.
+
+These initial checks did not execute the complete workflow in a fresh Linux
+environment. The completed Linux ARM64 run is recorded below. The manual
+**Validate single-VM Conda runtime** workflow remains available for clean Linux
+CI checks; it was not dispatched for these local runs. Representative All of Us
+VM capacity tests and the user's HPC/TRE acceptance remain pending.
+
+## Conda deployment review on 27 November 2026
+
+An adversarial review checked the deployment documentation against the linked
+All of Us guidance and the repository. The README's proposed outer-job Docker
+submission procedure was unsupported by the cited documentation and had no
+submission implementation in the repository. It has been removed. The old
+All of Us alpha.1/Google Batch tutorial has been replaced with a short entry
+point to the single-VM Conda guide. This does not establish that Conda has been
+validated in All of Us.
+
+A Nextflow 25.10.0 reproduction also showed that adding `-resume` changes the
+report task's script because it embeds `workflow.commandLine`. The task runs
+again to record the new command. A Conda CI check requiring every task to be
+cached was therefore incorrect. The revised checker compares the task names
+and counts with the baseline trace, requires successful exits and cached
+non-report tasks, and permits only the report to regenerate. Regression tests
+reject repeated scoring, failed reports and empty or incomplete traces.
+
+The earlier image traces remain historical evidence for those particular runs;
+they do not prove that every first resume will cache the report. The clean
+Linux ARM64 run below verifies the corrected check. Representative All of Us VM
+acceptance remains required.
+
+## Completed clean Linux Conda validation on 27 November 2026
+
+The setup, scoring, HTML reporting and resume checks passed in a fresh native
+Linux ARM64 Miniforge container. This is a Linux runtime check, not an All of Us
+workspace deployment or a production capacity test. Native AMD64 execution
+remains unverified by this run.
+
+### Environment and sources
+
+- Base: `condaforge/miniforge3:25.3.1-0`, selected with `--platform linux/arm64`.
+  Multi-platform base digest:
+  `sha256:1e65803d646bf8503728001dddb5756f3e8235e0883c19b5a5ad1da85cff0905`.
+- Runtime: Linux 6.8.0, aarch64, glibc 2.39, Python 3.12.16.
+- The workflow checkout was mounted read-only at `/repo`, including its pending
+  Conda changes. Runtime and test outputs were written into the new container.
+- Setup ran the actual `scripts/setup-conda.sh /opt/pgsc_calc-alpha2` from an
+  absent prefix. It fetched Python commit
+  `61ba47b0d115fbbb4707ea81983713d6f077a683` and installed its frozen dependencies.
+- All 207 Conda package URLs were checked: 205 from conda-forge and 2 from
+  bioconda. No defaults-channel URLs were present. The specification retained
+  `nodefaults`, and setup used strict channel priority.
+- Setup checked the scoring commands, BGEN/archive tools, Nextflow, the schema
+  plugin, Quarto and the R libraries before reporting `Runtime ready`.
+
+### Results
+
+| Check | Result |
+| --- | --- |
+| Helper regression tests | All 11 passed inside Linux. |
+| Partitioned VCF workflow | All 16 tasks completed with exit 0. |
+| VCF scores | All 60 samples matched serial Python and independent expected values. |
+| VCF HTML report and cache | Generated and checked by the validation runner. |
+| Resume | All 15 non-report tasks were cached; the report regenerated with exit 0. |
+| BGEN workflow | All 9 tasks completed with exit 0. |
+| BGEN scores | All 60 samples matched the VCF results, including score, dosage and allele-count fields. |
+| BGEN HTML report and cache | Generated and checked; no intermediate Parquet files were published. |
+
+No runtime fixes were needed during this fresh installation and execution.
+The report-resume correction from the preceding review passed the actual
+workflow run. The commands used for the main checks were:
+
+```bash
+bash scripts/setup-conda.sh /opt/pgsc_calc-alpha2
+conda run --no-capture-output --prefix /opt/pgsc_calc-alpha2 \
+  python -m unittest discover -s tests/v3 -v
+V3_RUN_DIR=/work/validation bash tests/v3/run-conda.sh /opt/pgsc_calc-alpha2
+V3_RUN_DIR=/work/validation bash tests/v3/run-conda.sh /opt/pgsc_calc-alpha2 -resume
+```
+
+A separate Conda launch used the generated `fixture/bgen.csv` and compared its
+scores with the VCF output. Both workflows used the local executor and the
+prepared Conda environment. No task launched another container or solved
+another environment.
+
+### Saved evidence
+
+Local evidence is retained under `work/conda-clean-linux-20261127/`:
+
+- `validation-summary.json`: architecture, source fingerprints, package counts,
+  task states and comparison results
+- `setup.log`, `helpers.log`, `scoring.log`, `resume.log`, `bgen.log`
+- `conda-explicit.txt` and `python-requirements.txt`
+- `vcf/results/`: scores, report, unified cache and both Nextflow traces
+- `bgen/results/`: BGEN scores, report, cache and trace
+- `run-clean-bgen.sh`: the additional BGEN launch and comparison
+
+The source snapshot fingerprints in the summary identify the workflow files
+actually exercised. These work-directory files are local evidence and are not
+part of the published documentation. Keep them with the candidate's validation
+record. The distribution-version update described in the release work remains
+separate from this check of the pinned Python implementation.
+
+### Maintainer checks before release
+
+Use `.github/workflows/conda.yml` to run the same clean setup, scoring/report and
+resume checks on a Linux AMD64 runner after the candidate is available there.
+The workflow has not been dispatched as part of this local validation. Keep its
+logs, traces and exact package records. Complete representative All of Us and
+HPC/TRE checks before describing those deployments as validated.
+
+The researcher guide contains only the steps needed to prepare and run an
+analysis. CI, regression tests and source-version records belong in this
+maintainer validation record.
