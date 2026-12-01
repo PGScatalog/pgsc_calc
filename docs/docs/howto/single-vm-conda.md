@@ -3,7 +3,6 @@
 Run pgsc_calc alpha.2 from your All of Us workspace terminal.
 The calculation runs on one VM.
 You do not need Google Batch or Docker for this route.
-Validation in All of Us is still pending.
 
 You need the alpha.2 files that contain `scripts/setup-conda.sh`.
 Prepare your genotype and scoring files before you start the calculation.
@@ -23,7 +22,7 @@ If the file check fails, obtain the alpha.2 candidate that includes the Conda se
 If Conda is unavailable, follow the [All of Us Conda instructions](https://support.researchallofus.org/hc/en-us/articles/31335822037524-How-to-use-Anaconda-in-the-Researcher-Workbench).
 Do not replace the workspace's Conda installation.
 
-Choose a folder where you can write files.
+Choose a writable folder on the VM disk.
 Allow space for the environment, input files, temporary files and results.
 Replace `/path/to/your/analysis` below with that folder.
 Run the remaining commands in the same terminal.
@@ -64,6 +63,28 @@ Nextflow will use it for every calculation step.
 
 ## 3. Prepare the input files
 
+Use absolute paths to files your VM can read. If your files are already on the VM, go to [Create the samplesheet](#create-the-samplesheet).
+
+### Use mounted genotype files in Workbench
+
+In Researcher Workbench 2.0, add the **Genomics Data Bucket** (`vwb-aou-datasets-controlled`) from **Resources** > **Data from Catalog** > **All of Us Controlled Tier**. If the resource is already in your workspace, use the existing reference. Follow the [All of Us Workbench setup guide](https://support.researchallofus.org/hc/en-us/articles/41981050556564-Researcher-Workbench-Getting-Started-Guide) and use the [All of Us Data Dictionaries](https://support.researchallofus.org/hc/en-us/articles/360033200232-Data-Dictionaries) to find the resource for your data release.
+
+Workbench uses Cloud Storage FUSE (`gcsfuse`) to make referenced buckets available as read-only folders under `$HOME/workspace`. In the terminal where you run Nextflow, look for the bucket under the folder you chose when you added the resource. If you added it while the app was running, mount it with the Workbench CLI. See [Verily's guide to mounted workspace files](https://support.workbench.verily.com/docs/guides/cloud_apps/access_mounted_resources/).
+
+Use `wb resource list` to find the resource ID in your workspace. Replace `YOUR_RESOURCE_ID` with that ID.
+
+```bash
+wb resource mount --id=YOUR_RESOURCE_ID --read-only
+```
+
+Use the absolute mounted paths in the samplesheet. Keep the Nextflow work directory and results on VM disk.
+
+For a first run, use one chromosome and a scoring file limited to variants on that chromosome. This checks that the pipeline can read the mounted inputs.
+
+If the resource cannot be mounted, you can copy the inputs to the VM with the Workbench Cloud Storage tools. If you use `gcloud storage` directly to read from a Requester Pays bucket, pass `--billing-project` with the project ID authorised to pay for the reads. See [Verily's Requester Pays guide](https://support.workbench.verily.com/docs/guides/research_data/gcp/using_requester_pays/).
+
+### Create the samplesheet
+
 Create a samplesheet with one row for each genotype file.
 Use the same sampleset name for files from the same callset.
 Run separate callsets in separate analyses.
@@ -92,10 +113,7 @@ Save the samplesheet as `$PGSC_WORK/input/samplesheet.csv`.
 Place your scoring files in `$PGSC_WORK/input/scores/` or change the calculation command to their location.
 Use scoring files for the same genome build as your genotypes.
 
-For this route, make data available as files before starting pgsc_calc.
-Do not put `gs://` URLs in the example samplesheet.
-Use your workspace's data-access instructions to obtain the correct local paths.
-This guide does not provide a cohort download or cloud-storage mounting procedure.
+Use absolute file paths in the samplesheet, including for mounted files.
 
 If a scoring file contains X or Y variants, prepare a sex map.
 Use a tab-separated file with `sample_id` and `sex` headers.
@@ -161,6 +179,8 @@ Keep the environment and these folders at their existing paths:
 - `$PGSC_RUN/.nextflow/`
 - `$NXF_HOME`
 
+If you used mounted inputs, make sure the bucket is mounted at the same path before resuming.
+
 In the same terminal, return to `$PGSC_RUN`.
 Repeat the calculation command with `-resume` added.
 If you opened a new terminal, set the path variables again and activate the same environment first.
@@ -176,4 +196,3 @@ Include the failed step and its error message.
 Platform setup and storage behaviour depend on your workspace.
 Use the [All of Us workflow guidance](https://support.researchallofus.org/hc/en-us/articles/4811899197076-Workflows-in-the-All-of-Us-Researcher-Workbench-Nextflow-and-Cromwell)
 for platform-specific instructions.
-This Conda route still needs validation in All of Us before we can describe it as supported there.
