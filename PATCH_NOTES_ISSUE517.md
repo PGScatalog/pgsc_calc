@@ -46,9 +46,13 @@ configuration (`-profile test,docker` passes).
 
 ## Evidence
 
-`evidence/issue517/` holds `pop_summary.csv`, the score file, the projected target and reference PC
-files, the sample sheet, the trimmed config and the last run log. Note that Nextflow overwrites
-`.nextflow.log` per invocation, so the log here is from the last run in the series, not the first.
+Bulky artefacts live in a public gist so they do not bloat the diff:
+https://gist.github.com/Rotor101riot/4b47329b89e48b9141609c1212b99891 — run log, projected
+target PCs, reference PC sample.
+
+Small artefacts stay in `evidence/issue517/`: `pop_summary.csv`, the score file, the trimmed config
+and the sample sheet. Note that Nextflow overwrites `.nextflow.log` per invocation, so the logged run
+is from the last of the series, not the first.
 
 ## Cross-check prerequisites (third-party, not this repo)
 
