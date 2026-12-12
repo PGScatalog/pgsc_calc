@@ -1,0 +1,5 @@
+withName:'.*FILTER_VARIANTS' { memory = 8.5.GB; cpus = 1 }
+withName:'.*PLINK2_SCORE' { memory = 8.5.GB; cpus = 1 }
+withName:'.*RELABEL_AFREQ' { memory = 8.5.GB; cpus = 1 }
+withName:'.*FRAPOSA_PROJECT' { memory = 8.GB; cpus = 1 }
+withName:'.*FRAPOSA_PCA' { memory = 8.GB; cpus = 2 }
