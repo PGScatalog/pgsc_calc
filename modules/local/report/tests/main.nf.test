@@ -36,7 +36,13 @@ nextflow_process {
             assertAll(
                 { assert process.success },
                 // (can't snapshot report - date/time changes)
-                { assert path(process.out.report[0]).size() > 1000 }
+                {
+                    def html = path(process.out.report[0]).text
+                    assert html.size() > 1000
+                    assert !html.contains("link_traits")
+                    assert html.contains("Prostate cancer")
+                    assert html.contains("EFO_0001663")
+                }
             )
         }
     }

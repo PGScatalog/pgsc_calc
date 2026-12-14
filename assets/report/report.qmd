@@ -91,7 +91,7 @@ cat command.txt | fold -w 80 -s | awk -F ' ' 'NR==1 { print "$", $0} NR>1 { prin
 
 ## 1.3 Scoring file metadata
 
-```{r load_scorefiles}
+```{r load_scorefiles, echo=FALSE}
 json_list <- jsonlite::read_json(params$log_scorefiles)
 
 link_traits <- function(trait_efo, mapped) {
@@ -103,13 +103,13 @@ link_traits <- function(trait_efo, mapped) {
 }
 
 extract_traits <- function(x) {
-  trait_efo <- purrr::map(x, ~ extract_chr_handle_null(.x$header, "trait_efo"))
-  mapped <- purrr::map(x, ~ extract_chr_handle_null(.x$header, "trait_mapped"))
+  trait_efo <- purrr::map(x, ~ .x$header$trait_efo)
+  mapped <- purrr::map(x, ~ .x$header$trait_mapped)
   trait_display <- purrr::map2(trait_efo, mapped, link_traits)
   mapped_trait_links <- purrr::map_chr(trait_display, ~ paste(.x, collapse = "<br />"))
-  reported_traits <- purrr::map(x, ~ extract_chr_handle_null(.x, "trait_reported"))
+  reported_traits <- purrr::map_chr(x, ~ extract_chr_handle_null(.x$header, "trait_reported"))
   purrr::map2_chr(reported_traits, mapped_trait_links, ~ {
-    stringr::str_glue("<u>Reported trait:</u> {.x} <br /> <u>Mapped trait(s):</u> {.y}")
+    stringr::str_glue("<u>Reported trait:</u> {htmltools::htmlEscape(.x)} <br /> <u>Mapped trait(s):</u> {.y}")
   })
 }
 
