@@ -7,3 +7,7 @@ dependencies:
   - pgscatalog.core=1.1.1
   - pgscatalog.match=0.4.0
   - pgscatalog.calc=0.3.1
+  # pandas needs this module to read the .sscore.zst files written by plink2.
+  # It is not installed by the conda packages above, and it is a different
+  # package from the zstd CLI tool in environments/zstd.
+  - zstandard
