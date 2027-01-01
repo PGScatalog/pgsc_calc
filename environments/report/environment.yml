@@ -14,3 +14,6 @@ dependencies:
   - r-forcats
   - r-readr
   - quarto=1.4.550
+  # quarto 1.4 uses sass colour functions that Dart Sass removed in 2.0, so the
+  # theme fails to compile if the solver picks dart-sass 2.x.
+  - dart-sass <2
